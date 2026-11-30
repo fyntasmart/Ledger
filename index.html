@@ -631,8 +631,8 @@
         <!-- Live Remain Balance Preview Banner -->
         <div class="flex items-center justify-between px-4 py-3 rounded-xl bg-slate-100/80 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700">
           <div>
-            <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">Entry Remain Balance:</span>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">Formula: Debit − (Credit + Paid)</p>
+            <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">Entry Net Impact:</span>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Paid reduces Lena Hai (if Debit) or Dena Hai (if Credit)</p>
           </div>
           <div class="text-right">
             <span id="liveRemainAmount" class="text-base font-extrabold font-mono text-indigo-700 dark:text-indigo-300">QR 0.00</span>
@@ -1373,7 +1373,10 @@ CREATE POLICY "Users Own Data Policy" ON fyntas_transactions
       const credit = parseFloat(document.getElementById('entryCredit').value) || 0;
       const paid = parseFloat(document.getElementById('entryPaid').value) || 0;
 
-      const remain = debit - (credit + paid);
+      // Smart Remain Calculation:
+      // - If Credit > Debit (we took money/goods): Paid reduces our Payable (Dena Hai)
+      // - If Debit >= Credit (we gave money/goods): Paid reduces our Receivable (Lena Hai)
+      const remain = computeEntryBalance(debit, credit, paid);
       const amtEl = document.getElementById('liveRemainAmount');
       const badgeEl = document.getElementById('liveRemainBadge');
 
@@ -1391,6 +1394,42 @@ CREATE POLICY "Users Own Data Policy" ON fyntas_transactions
         badgeEl.textContent = 'Settled (Zero Balance)';
         badgeEl.className = 'block text-[10px] font-bold uppercase text-slate-500';
       }
+    }
+
+    // Helper: Computes single-entry net balance change
+    function computeEntryBalance(debit, credit, paid) {
+      const d = Number(debit || 0);
+      const c = Number(credit || 0);
+      const p = Number(paid || 0);
+      // When Credit > Debit (e.g., took 6000 credit, paid 1000 back -> -6000 + 1000 = -5000 payable)
+      if (c > d && d === 0) {
+        return p - c;
+      }
+      // Otherwise standard receivable flow (e.g., gave 6000 debit, paid 1000 -> 6000 - 1000 = +5000 receivable)
+      return d - (c + p);
+    }
+
+    // Helper: Applies a chronological transaction onto an existing customer running balance
+    function applyTransactionToRunningBalance(currentRunningBal, debit, credit, paid) {
+      const d = Number(debit || 0);
+      const c = Number(credit || 0);
+      const p = Number(paid || 0);
+
+      // Step 1: Apply Debit (increases receivable / reduces payable) and Credit (increases payable / reduces receivable)
+      let bal = currentRunningBal + d - c;
+
+      // Step 2: Apply Paid toward whichever side currently has an open balance
+      if (p > 0) {
+        if (bal < -0.009) {
+          // Currently we owe them (Dena Hai / Cr), so Paying reduces what we owe!
+          bal += p;
+        } else {
+          // Currently they owe us (Lena Hai / Dr), so Paid reduces what they owe us!
+          bal -= p;
+        }
+      }
+      return bal;
+    }
     }
 
     async function saveTransaction(e) {
@@ -1471,7 +1510,11 @@ CREATE POLICY "Users Own Data Policy" ON fyntas_transactions
     // Group customers uniquely by (customer_name + currency) so QR and INR books remain cleanly separated
     function getCustomerSummaries(currencyFilter = 'ALL') {
       const map = new Map();
-      const sorted = [...state.transactions].sort((a, b) => a.txn_date.localeCompare(b.txn_date));
+      const sorted = [...state.transactions].sort((a, b) => {
+        const dateCmp = a.txn_date.localeCompare(b.txn_date);
+        if (dateCmp !== 0) return dateCmp;
+        return String(a.created_at || '').localeCompare(String(b.created_at || ''));
+      });
 
       sorted.forEach(t => {
         const curr = t.currency || 'QR';
@@ -1497,7 +1540,7 @@ CREATE POLICY "Users Own Data Policy" ON fyntas_transactions
         c.totalDebit += Number(t.debit || 0);
         c.totalCredit += Number(t.credit || 0);
         c.totalPaid += Number(t.paid || 0);
-        c.remainBalance = c.totalDebit - (c.totalCredit + c.totalPaid);
+        c.remainBalance = applyTransactionToRunningBalance(c.remainBalance, t.debit, t.credit, t.paid);
         c.txnCount += 1;
       });
 
@@ -1740,7 +1783,7 @@ CREATE POLICY "Users Own Data Policy" ON fyntas_transactions
           const debit = Number(t.debit || 0);
           const credit = Number(t.credit || 0);
           const paid = Number(t.paid || 0);
-          const remain = debit - (credit + paid);
+          const remain = computeEntryBalance(debit, credit, paid);
 
           let statusBadge = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">Settled</span>`;
           let remainColor = 'text-slate-600 dark:text-slate-300';
@@ -1895,7 +1938,11 @@ CREATE POLICY "Users Own Data Policy" ON fyntas_transactions
 
       const entries = state.transactions
         .filter(t => t.customer_name.trim().toLowerCase() === customerName.trim().toLowerCase() && (t.currency || 'QR') === currency)
-        .sort((a, b) => a.txn_date.localeCompare(b.txn_date));
+        .sort((a, b) => {
+          const dateCmp = a.txn_date.localeCompare(b.txn_date);
+          if (dateCmp !== 0) return dateCmp;
+          return String(a.created_at || '').localeCompare(String(b.created_at || ''));
+        });
 
       let runBal = 0;
       let totDebit = 0;
@@ -1911,7 +1958,7 @@ CREATE POLICY "Users Own Data Policy" ON fyntas_transactions
         totDebit += d;
         totCredit += c;
         totPaid += p;
-        runBal += d - (c + p);
+        runBal = applyTransactionToRunningBalance(runBal, d, c, p);
 
         const balClass = runBal > 0 ? 'text-emerald-600' : (runBal < 0 ? 'text-rose-600' : 'text-slate-500');
         return `
@@ -2099,7 +2146,7 @@ CREATE POLICY "Users Own Data Policy" ON fyntas_transactions
       const headers = ['Date', 'Customer Name', 'Currency', 'Phone', 'Debit', 'Credit', 'Paid', 'Remain Balance', 'Status', 'Payment Mode', 'Note'];
       const rows = rowsToExport.map(t => {
         const curr = t.currency || 'QR';
-        const remain = Number(t.debit || 0) - (Number(t.credit || 0) + Number(t.paid || 0));
+        const remain = computeEntryBalance(t.debit, t.credit, t.paid);
         const status = remain > 0 ? 'Lena Hai' : (remain < 0 ? 'Dena Hai' : 'Settled');
         return [
           t.txn_date,
