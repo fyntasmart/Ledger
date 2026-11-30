@@ -1424,12 +1424,11 @@ CREATE POLICY "Users Own Data Policy" ON fyntas_transactions
           // Currently we owe them (Dena Hai / Cr), so Paying reduces what we owe!
           bal += p;
         } else {
-          // Currently they owe us (Lena Hai / Dr), so Paid reduces what they owe us!
+          // Currently they owe us (Lena Hai / Dr), so Paid reduces what they owe!
           bal -= p;
         }
       }
       return bal;
-    }
     }
 
     async function saveTransaction(e) {
