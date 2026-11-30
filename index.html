@@ -886,6 +886,11 @@ CREATE INDEX IF NOT EXISTS idx_fyntas_user_id ON fyntas_transactions(user_id);
 CREATE INDEX IF NOT EXISTS idx_fyntas_currency ON fyntas_transactions(currency);
 CREATE INDEX IF NOT EXISTS idx_fyntas_txn_date ON fyntas_transactions(txn_date DESC);
 
+-- Grant Table Permissions to Authenticated Users
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT ALL ON TABLE public.fyntas_transactions TO authenticated;
+GRANT ALL ON TABLE public.fyntas_transactions TO service_role;
+
 ALTER TABLE fyntas_transactions ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Public Access Policy" ON fyntas_transactions;
@@ -962,15 +967,6 @@ CREATE POLICY "Users Own Data Policy" ON fyntas_transactions
             <span>Login to Cloud Ledger</span>
           </button>
         </form>
-
-        <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
-          <button type="button" onclick="continueInOfflineMode()" class="text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 font-medium">
-            Use Local Mode Only
-          </button>
-          <button type="button" onclick="openModal('supabaseModal')" class="text-indigo-600 dark:text-indigo-400 font-semibold hover:underline">
-            Change Supabase URL/Key
-          </button>
-        </div>
       </div>
     </div>
   </div>
