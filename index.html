@@ -1,0 +1,2350 @@
+<!DOCTYPE html>
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono for crisp numbers -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            qatar: {
+              50: '#fdf2f4',
+              100: '#fce7eb',
+              600: '#8a1538',
+              700: '#70102d',
+              900: '#4a0a1d',
+            },
+            india: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              600: '#4338ca',
+              700: '#3730a3',
+              900: '#1e1b4b',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Chart.js for Interactive Analytics -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Official Supabase JS Client -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    /* Custom scrollbar & print styling */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.4);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.7);
+    }
+
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #printableStatement, #printableStatement * {
+        visibility: visible;
+      }
+      #printableStatement {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        background: white !important;
+        color: black !important;
+        box-shadow: none !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased transition-colors duration-200 selection:bg-indigo-500 selection:text-white">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      
+      <!-- Brand Logo & Name -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#8a1538] via-indigo-600 to-emerald-600 flex items-center justify-center shadow-lg shadow-indigo-500/20 text-white shrink-0">
+          <!-- Custom Geometric SVG Logo -->
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 6h16M4 12h10M4 18h7" />
+            <circle cx="18" cy="15" r="3" />
+            <path d="M18 12v6" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 to-slate-700 dark:from-white dark:to-slate-300 bg-clip-text text-transparent">
+              Fyntas Ledger
+            </h1>
+            <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
+              🇶🇦 QR • 🇮🇳 INR
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">Dual-Currency Qatar & India Cloud Khata</p>
+        </div>
+      </div>
+
+      <!-- Right Controls -->
+      <div class="flex items-center gap-2 sm:gap-2.5">
+        
+        <!-- Supabase Sync Status Button -->
+        <button onclick="openModal('supabaseModal')" id="syncStatusBtn"
+          class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border transition-all bg-amber-50/80 text-amber-700 border-amber-200 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60">
+          <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+          <span id="syncLabel" class="hidden md:inline">Local Mode</span>
+          <i data-lucide="database" class="w-3.5 h-3.5"></i>
+        </button>
+
+        <!-- Logged-In User Badge & Logout Button -->
+        <div id="userSessionBar" class="hidden items-center gap-1.5 pl-2 border-l border-slate-200 dark:border-slate-700">
+          <span id="loggedInEmailBadge" class="hidden lg:inline-block max-w-[150px] truncate px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60"></span>
+          <button onclick="signOutSupabase()" title="Sign Out"
+            class="flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/50 dark:text-rose-300 dark:hover:bg-rose-950 border border-rose-200/70 dark:border-rose-800/60 transition-all">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Logout</span>
+          </button>
+        </div>
+
+        <!-- Download HTML for GitHub Button -->
+        <button onclick="downloadGitHubFile()" title="Download standalone index.html for GitHub Pages"
+          class="hidden xl:flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-all">
+          <i data-lucide="github" class="w-3.5 h-3.5"></i>
+          <span>Export GitHub</span>
+        </button>
+
+        <!-- Theme Toggle -->
+        <button onclick="toggleTheme()" title="Toggle Light/Dark Mode"
+          class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition-all">
+          <i data-lucide="moon" id="themeIcon" class="w-4 h-4"></i>
+        </button>
+
+        <!-- Quick Qatar QR Entry Button -->
+        <button onclick="openEntryModal(null, '', 'QR')"
+          class="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-white bg-[#8a1538] hover:bg-[#70102d] active:scale-[0.98] shadow-sm transition-all">
+          <span>🇶🇦 + QR</span>
+        </button>
+
+        <!-- Quick India INR Entry Button -->
+        <button onclick="openEntryModal(null, '', 'INR')"
+          class="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] shadow-sm transition-all">
+          <span>🇮🇳 + INR</span>
+        </button>
+
+        <!-- Mobile Primary CTA: + New Entry -->
+        <button onclick="openEntryModal()"
+          class="flex sm:hidden items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-md">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Entry</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Wrapper -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8">
+
+    <!-- DUAL-CURRENCY EXECUTIVE DASHBOARD (QATAR QR & INDIA INR SIDE-BY-SIDE) -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6">
+      
+      <!-- LEFT BOOK: QATAR LEDGER (QAR / QR) -->
+      <div class="relative overflow-hidden bg-white dark:bg-slate-900 rounded-2xl border-2 border-[#8a1538]/20 dark:border-[#8a1538]/40 shadow-sm hover:shadow-md transition-all">
+        <!-- Top Accent Strip -->
+        <div class="h-1.5 w-full bg-gradient-to-r from-[#8a1538] via-rose-600 to-amber-500"></div>
+        
+        <div class="p-5 sm:p-6 space-y-5">
+          <!-- Card Header -->
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-2xl bg-[#8a1538]/10 dark:bg-[#8a1538]/30 text-[#8a1538] dark:text-rose-300 flex items-center justify-center text-xl border border-[#8a1538]/20">
+                🇶🇦
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">Qatar Ledger (QR)</h2>
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-[#8a1538]/10 text-[#8a1538] dark:bg-[#8a1538]/40 dark:text-rose-200">
+                    QAR Book
+                  </span>
+                </div>
+                <p id="qrPartiesSub" class="text-xs text-slate-500 dark:text-slate-400">0 active Qatar parties</p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button onclick="setGlobalCurrencyFilter('QR')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors">
+                Filter QR
+              </button>
+              <button onclick="openEntryModal(null, '', 'QR')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#8a1538] hover:bg-[#70102d] text-white shadow-sm transition-colors">
+                + Add QR
+              </button>
+            </div>
+          </div>
+
+          <!-- 3-Column Metrics Grid for QR -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <!-- QR Receivable -->
+            <div class="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50">
+              <span class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Lena Hai (Rec.)
+              </span>
+              <p id="qrReceivable" class="mt-1.5 text-lg sm:text-xl font-extrabold font-mono text-emerald-700 dark:text-emerald-300 truncate">
+                QR 0.00
+              </p>
+              <span id="qrRecCount" class="text-[11px] text-emerald-600/80 dark:text-emerald-400/80">0 parties</span>
+            </div>
+
+            <!-- QR Payable -->
+            <div class="p-3.5 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-800/50">
+              <span class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-400">
+                <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> Dena Hai (Pay.)
+              </span>
+              <p id="qrPayable" class="mt-1.5 text-lg sm:text-xl font-extrabold font-mono text-rose-700 dark:text-rose-300 truncate">
+                QR 0.00
+              </p>
+              <span id="qrPayCount" class="text-[11px] text-rose-600/80 dark:text-rose-400/80">0 parties</span>
+            </div>
+
+            <!-- QR Net Balance -->
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Net QR Position
+              </span>
+              <p id="qrNetBalance" class="mt-1.5 text-lg sm:text-xl font-extrabold font-mono text-slate-900 dark:text-white truncate">
+                QR 0.00
+              </p>
+              <span id="qrNetStatus" class="text-[11px] font-semibold text-slate-500">Balanced</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT BOOK: INDIA LEDGER (INR / ₹) -->
+      <div class="relative overflow-hidden bg-white dark:bg-slate-900 rounded-2xl border-2 border-indigo-500/20 dark:border-indigo-500/40 shadow-sm hover:shadow-md transition-all">
+        <!-- Top Accent Strip -->
+        <div class="h-1.5 w-full bg-gradient-to-r from-orange-500 via-indigo-600 to-emerald-500"></div>
+        
+        <div class="p-5 sm:p-6 space-y-5">
+          <!-- Card Header -->
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-2xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-300 flex items-center justify-center text-xl border border-indigo-200/70 dark:border-indigo-800/60">
+                🇮🇳
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">India Ledger (INR ₹)</h2>
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                    INR Book
+                  </span>
+                </div>
+                <p id="inrPartiesSub" class="text-xs text-slate-500 dark:text-slate-400">0 active India parties</p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button onclick="setGlobalCurrencyFilter('INR')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors">
+                Filter INR
+              </button>
+              <button onclick="openEntryModal(null, '', 'INR')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition-colors">
+                + Add INR
+              </button>
+            </div>
+          </div>
+
+          <!-- 3-Column Metrics Grid for INR -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <!-- INR Receivable -->
+            <div class="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50">
+              <span class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Lena Hai (Rec.)
+              </span>
+              <p id="inrReceivable" class="mt-1.5 text-lg sm:text-xl font-extrabold font-mono text-emerald-700 dark:text-emerald-300 truncate">
+                ₹0.00
+              </p>
+              <span id="inrRecCount" class="text-[11px] text-emerald-600/80 dark:text-emerald-400/80">0 parties</span>
+            </div>
+
+            <!-- INR Payable -->
+            <div class="p-3.5 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-800/50">
+              <span class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-400">
+                <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> Dena Hai (Pay.)
+              </span>
+              <p id="inrPayable" class="mt-1.5 text-lg sm:text-xl font-extrabold font-mono text-rose-700 dark:text-rose-300 truncate">
+                ₹0.00
+              </p>
+              <span id="inrPayCount" class="text-[11px] text-rose-600/80 dark:text-rose-400/80">0 parties</span>
+            </div>
+
+            <!-- INR Net Balance -->
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Net INR Position
+              </span>
+              <p id="inrNetBalance" class="mt-1.5 text-lg sm:text-xl font-extrabold font-mono text-slate-900 dark:text-white truncate">
+                ₹0.00
+              </p>
+              <span id="inrNetStatus" class="text-[11px] font-semibold text-slate-500">Balanced</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Analytics & Priority Accounts Row -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      
+      <!-- Cashflow Trend Chart (7 cols) -->
+      <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">Cashflow & Len-Den Analytics</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Separate Qatar (QR) vs India (INR) transaction flow</p>
+          </div>
+          <!-- Chart Currency Toggle -->
+          <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700">
+            <button onclick="switchChartCurrency('QR')" id="chartTabQR"
+              class="px-3 py-1 rounded-lg text-xs font-bold transition-all bg-[#8a1538] text-white shadow-sm">
+              🇶🇦 Qatar (QR)
+            </button>
+            <button onclick="switchChartCurrency('INR')" id="chartTabINR"
+              class="px-3 py-1 rounded-lg text-xs font-bold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900">
+              🇮🇳 India (INR)
+            </button>
+          </div>
+        </div>
+        <div class="relative h-60 w-full">
+          <canvas id="cashflowChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Priority Balances Card (5 cols) -->
+      <div class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">Priority Balances (QR & INR)</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Click any party to view passbook statement</p>
+          </div>
+          <span id="priorityFilterBadge" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+            All Books
+          </span>
+        </div>
+
+        <div id="priorityBalancesList" class="flex-1 space-y-2.5 overflow-y-auto max-h-60 pr-1">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Main Ledger Workspace -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+      
+      <!-- Toolbar Header -->
+      <div class="p-4 sm:p-5 border-b border-slate-200/80 dark:border-slate-800 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          
+          <!-- Left: View Mode & Currency Book Switcher -->
+          <div class="flex flex-wrap items-center gap-3">
+            <!-- View Switcher -->
+            <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700/60">
+              <button onclick="switchView('transactions')" id="tabTransactions"
+                class="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm">
+                <i data-lucide="list-ordered" class="w-4 h-4"></i>
+                <span>All Len-Den (Date-wise)</span>
+              </button>
+              <button onclick="switchView('customers')" id="tabCustomers"
+                class="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+                <i data-lucide="users" class="w-4 h-4"></i>
+                <span>Customer Khata</span>
+              </button>
+            </div>
+
+            <!-- Interactive Currency Book Filter Pills -->
+            <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700/60">
+              <button onclick="setGlobalCurrencyFilter('ALL')" id="currFilterALL"
+                class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm">
+                All (QR + INR)
+              </button>
+              <button onclick="setGlobalCurrencyFilter('QR')" id="currFilterQR"
+                class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900">
+                🇶🇦 Qatar (QR)
+              </button>
+              <button onclick="setGlobalCurrencyFilter('INR')" id="currFilterINR"
+                class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900">
+                🇮🇳 India (INR)
+              </button>
+            </div>
+          </div>
+
+          <!-- Right Action Buttons: Export CSV / JSON Backup / Add Entry -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="exportCSV()"
+              class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-all">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>Export CSV</span>
+            </button>
+            <button onclick="openEntryModal()"
+              class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>New Len-Den</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Filters & Search Bar -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+          <!-- Search Input -->
+          <div class="lg:col-span-4 relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="searchInput" oninput="renderLedger()" placeholder="Search customer name, note, phone..."
+              class="w-full pl-10 pr-4 py-2 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-100 placeholder-slate-400" />
+          </div>
+
+          <!-- Status Filter -->
+          <div class="lg:col-span-3">
+            <select id="statusFilter" onchange="renderLedger()"
+              class="w-full px-3.5 py-2 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-100">
+              <option value="all">All Status (Lena & Dena)</option>
+              <option value="receivable">🟢 Lena Hai (Receivable)</option>
+              <option value="payable">🔴 Dena Hai (Payable)</option>
+              <option value="settled">⚪ Settled / Zero Balance</option>
+            </select>
+          </div>
+
+          <!-- Date From -->
+          <div class="lg:col-span-2 relative">
+            <input type="date" id="dateFrom" onchange="renderLedger()" title="From Date"
+              class="w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-100" />
+          </div>
+
+          <!-- Date To -->
+          <div class="lg:col-span-2 relative">
+            <input type="date" id="dateTo" onchange="renderLedger()" title="To Date"
+              class="w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-100" />
+          </div>
+
+          <!-- Reset Filters -->
+          <div class="lg:col-span-1 flex items-center">
+            <button onclick="resetFilters()" title="Clear All Filters"
+              class="w-full py-2 px-3 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center gap-1 transition-all">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+              <span class="lg:hidden">Reset</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW 1: ALL TRANSACTIONS TABLE (Date-wise Len-Den) -->
+      <div id="transactionsView" class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50/90 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <th class="py-3.5 px-4">Date</th>
+              <th class="py-3.5 px-4">Customer Name</th>
+              <th class="py-3.5 px-4 text-center">Currency</th>
+              <th class="py-3.5 px-4 text-right">Debit (Diya)</th>
+              <th class="py-3.5 px-4 text-right">Credit (Liya)</th>
+              <th class="py-3.5 px-4 text-right">Paid</th>
+              <th class="py-3.5 px-4 text-right">Remain Balance</th>
+              <th class="py-3.5 px-4 text-center">Status</th>
+              <th class="py-3.5 px-4 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="transactionsTableBody" class="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs sm:text-sm">
+            <!-- Rendered by JS -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- VIEW 2: CUSTOMER SUMMARY TABLE (Kis se Lena / Kis ko Dena) -->
+      <div id="customersView" class="hidden overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50/90 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <th class="py-3.5 px-4">Customer Name</th>
+              <th class="py-3.5 px-4 text-center">Book / Currency</th>
+              <th class="py-3.5 px-4">Last Len-Den</th>
+              <th class="py-3.5 px-4 text-right">Total Debit</th>
+              <th class="py-3.5 px-4 text-right">Total Credit</th>
+              <th class="py-3.5 px-4 text-right">Total Paid</th>
+              <th class="py-3.5 px-4 text-right">Remain Balance</th>
+              <th class="py-3.5 px-4 text-center">Net Status</th>
+              <th class="py-3.5 px-4 text-right">Khata Actions</th>
+            </tr>
+          </thead>
+          <tbody id="customersTableBody" class="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs sm:text-sm">
+            <!-- Rendered by JS -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Empty State -->
+      <div id="emptyState" class="hidden py-14 px-4 text-center">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mb-3">
+          <i data-lucide="book-open" class="w-7 h-7"></i>
+        </div>
+        <h4 class="text-base font-bold text-slate-800 dark:text-slate-200">No Ledger Records Found</h4>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
+          Select Qatar (QR) or India (INR) and add your first customer entry to track balances automatically.
+        </p>
+        <div class="mt-4 flex items-center justify-center gap-3">
+          <button onclick="openEntryModal(null, '', 'QR')" class="px-4 py-2 rounded-xl text-xs font-bold bg-[#8a1538] text-white hover:bg-[#70102d]">
+            🇶🇦 + Add Qatar (QR)
+          </button>
+          <button onclick="openEntryModal(null, '', 'INR')" class="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700">
+            🇮🇳 + Add India (INR)
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: ADD / EDIT TRANSACTION ENTRY                                 -->
+  <!-- ===================================================================== -->
+  <div id="entryModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden my-auto">
+      
+      <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/60 dark:bg-slate-800/40">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center">
+            <i data-lucide="file-plus-2" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 id="entryModalTitle" class="text-base font-bold text-slate-900 dark:text-white">New Ledger Entry</h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Select Qatar (QR) or India (INR) currency & record Len-Den</p>
+          </div>
+        </div>
+        <button onclick="closeModal('entryModal')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="entryForm" onsubmit="saveTransaction(event)" class="p-6 space-y-4">
+        <input type="hidden" id="entryId" />
+
+        <!-- Currency Selector (Prominent Segmented Toggle: QR vs INR) -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+            Select Currency / Country Book <span class="text-rose-500">*</span>
+          </label>
+          <div class="grid grid-cols-2 gap-3">
+            <label class="cursor-pointer">
+              <input type="radio" name="entryCurrency" value="QR" class="peer sr-only" onchange="onModalCurrencyChange('QR')" checked />
+              <div class="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border-2 border-slate-200 dark:border-slate-700 peer-checked:border-[#8a1538] peer-checked:bg-[#8a1538]/10 dark:peer-checked:bg-[#8a1538]/30 peer-checked:text-[#8a1538] dark:peer-checked:text-rose-200 font-bold text-xs sm:text-sm transition-all">
+                <span class="text-base">🇶🇦</span>
+                <span>Qatar (QR / QAR)</span>
+              </div>
+            </label>
+
+            <label class="cursor-pointer">
+              <input type="radio" name="entryCurrency" value="INR" class="peer sr-only" onchange="onModalCurrencyChange('INR')" />
+              <div class="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border-2 border-slate-200 dark:border-slate-700 peer-checked:border-indigo-600 peer-checked:bg-indigo-50 dark:peer-checked:bg-indigo-950/60 peer-checked:text-indigo-700 dark:peer-checked:text-indigo-300 font-bold text-xs sm:text-sm transition-all">
+                <span class="text-base">🇮🇳</span>
+                <span>India (INR ₹)</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Row 1: Customer Name & Date -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              Customer Name <span class="text-rose-500">*</span>
+            </label>
+            <input type="text" id="entryCustomer" list="customerDatalist" oninput="handleCustomerAutoMemory(this.value)" required placeholder="e.g. Rahul / Al-Noor"
+              class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white" />
+            <datalist id="customerDatalist"></datalist>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              Transaction Date <span class="text-rose-500">*</span>
+            </label>
+            <input type="date" id="entryDate" required
+              class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white" />
+          </div>
+        </div>
+
+        <!-- Row 2: Debit, Credit, Paid Inputs -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 dark:bg-slate-800/50 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80">
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-1">
+              Debit (Diya / Bill)
+            </label>
+            <input type="number" step="0.01" min="0" id="entryDebit" oninput="calculateLiveRemain()" placeholder="0.00"
+              class="w-full px-3 py-2 rounded-lg text-sm font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white" />
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-1">
+              Credit (Liya / Maal)
+            </label>
+            <input type="number" step="0.01" min="0" id="entryCredit" oninput="calculateLiveRemain()" placeholder="0.00"
+              class="w-full px-3 py-2 rounded-lg text-sm font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-900 dark:text-white" />
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 mb-1">
+              Paid (Vasooli/Jama)
+            </label>
+            <input type="number" step="0.01" min="0" id="entryPaid" oninput="calculateLiveRemain()" placeholder="0.00"
+              class="w-full px-3 py-2 rounded-lg text-sm font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500 text-slate-900 dark:text-white" />
+          </div>
+        </div>
+
+        <!-- Live Remain Balance Preview Banner -->
+        <div class="flex items-center justify-between px-4 py-3 rounded-xl bg-slate-100/80 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700">
+          <div>
+            <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">Entry Remain Balance:</span>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Formula: Debit − (Credit + Paid)</p>
+          </div>
+          <div class="text-right">
+            <span id="liveRemainAmount" class="text-base font-extrabold font-mono text-indigo-700 dark:text-indigo-300">QR 0.00</span>
+            <span id="liveRemainBadge" class="block text-[10px] font-bold uppercase text-slate-500">Settled</span>
+          </div>
+        </div>
+
+        <!-- Row 3: Phone & Payment Mode -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              Phone / WhatsApp (Optional)
+            </label>
+            <input type="text" id="entryPhone" placeholder="+974 55xx / +91 98xx"
+              class="w-full px-3.5 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              Payment Mode
+            </label>
+            <select id="entryMode"
+              class="w-full px-3.5 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white">
+              <option value="Cash">Cash</option>
+              <option value="Bank Transfer">Bank Transfer / QNB / CBQ</option>
+              <option value="UPI / Online">UPI / GPay / PhonePe</option>
+              <option value="Cheque">Cheque</option>
+              <option value="Credit / Udhar">Credit / Udhar</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Row 4: Note / Description -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            Description / Item Note
+          </label>
+          <input type="text" id="entryNote" placeholder="e.g. Doha Site Material, Invoice #104, Advance..."
+            class="w-full px-3.5 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white" />
+        </div>
+
+        <!-- Submit Buttons -->
+        <div class="pt-2 flex items-center justify-end gap-3">
+          <button type="button" onclick="closeModal('entryModal')"
+            class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+            Cancel
+          </button>
+          <button type="submit" id="saveEntryBtn"
+            class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-md shadow-indigo-600/20 flex items-center gap-2">
+            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+            <span>Save Entry</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: CUSTOMER KHATA / STATEMENT PASSBOOK                          -->
+  <!-- ===================================================================== -->
+  <div id="statementModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 overflow-y-auto">
+    <div id="printableStatement" class="bg-white dark:bg-slate-900 rounded-2xl max-w-3xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden my-auto">
+      
+      <!-- Statement Header -->
+      <div class="px-6 py-5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4 bg-slate-50/70 dark:bg-slate-800/40">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-slate-900 text-white dark:bg-white dark:text-slate-900">Fyntas Ledger</span>
+            <span id="stmtCurrencyBadge" class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase">🇶🇦 QAR Book</span>
+          </div>
+          <h3 id="stmtCustomerName" class="text-xl font-extrabold text-slate-900 dark:text-white mt-1">Customer Name</h3>
+          <p id="stmtCustomerPhone" class="text-xs text-slate-500 dark:text-slate-400"></p>
+        </div>
+
+        <div class="flex items-center gap-2 no-print">
+          <button onclick="copyWhatsAppReminder()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+            <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
+            <span>WhatsApp Reminder</span>
+          </button>
+          <button onclick="window.print()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200">
+            <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+            <span>Print / PDF</span>
+          </button>
+          <button onclick="closeModal('statementModal')" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Customer Summary Strip -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 p-5 bg-slate-50/40 dark:bg-slate-950/40 border-b border-slate-200 dark:border-slate-800">
+        <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+          <span class="text-[11px] font-semibold text-slate-500">Total Debit</span>
+          <p id="stmtTotalDebit" class="text-base font-bold font-mono text-slate-900 dark:text-white mt-0.5">QR 0</p>
+        </div>
+        <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+          <span class="text-[11px] font-semibold text-slate-500">Total Credit</span>
+          <p id="stmtTotalCredit" class="text-base font-bold font-mono text-emerald-600 mt-0.5">QR 0</p>
+        </div>
+        <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+          <span class="text-[11px] font-semibold text-slate-500">Total Paid</span>
+          <p id="stmtTotalPaid" class="text-base font-bold font-mono text-indigo-600 mt-0.5">QR 0</p>
+        </div>
+        <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+          <span class="text-[11px] font-semibold text-slate-500">Remain Balance</span>
+          <p id="stmtRemainBalance" class="text-base font-extrabold font-mono mt-0.5">QR 0</p>
+        </div>
+      </div>
+
+      <!-- Chronological Passbook Table -->
+      <div class="p-5 max-h-96 overflow-y-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 uppercase font-bold">
+              <th class="py-2.5 px-2">Date</th>
+              <th class="py-2.5 px-2">Note / Mode</th>
+              <th class="py-2.5 px-2 text-right">Debit</th>
+              <th class="py-2.5 px-2 text-right">Credit</th>
+              <th class="py-2.5 px-2 text-right">Paid</th>
+              <th class="py-2.5 px-2 text-right">Running Bal</th>
+            </tr>
+          </thead>
+          <tbody id="stmtTableBody" class="divide-y divide-slate-100 dark:divide-slate-800">
+            <!-- Populated dynamically -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Footer Quick Add -->
+      <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between no-print">
+        <span id="stmtNetVerdict" class="text-xs font-bold"></span>
+        <button id="stmtAddEntryBtn" class="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-1.5">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Entry
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: SUPABASE CLOUD & GITHUB HOSTING SETUP                        -->
+  <!-- ===================================================================== -->
+  <div id="supabaseModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden my-auto">
+      
+      <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-800/40">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center">
+            <i data-lucide="cloud" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">Supabase Cloud & GitHub Setup</h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Sync Qatar (QR) & India (INR) ledger with Supabase & host on GitHub</p>
+          </div>
+        </div>
+        <button onclick="closeModal('supabaseModal')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
+        
+        <!-- Step 1: Supabase Credentials -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Step 1: Connect Supabase Project</h4>
+            <span id="modalConnectionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+              Using Local Browser Storage
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Supabase Project URL</label>
+              <input type="url" id="sbUrlInput" placeholder="https://xyzcompany.supabase.co"
+                class="w-full px-3.5 py-2 rounded-xl text-xs font-mono bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Supabase Anon Public Key</label>
+              <input type="password" id="sbKeyInput" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                class="w-full px-3.5 py-2 rounded-xl text-xs font-mono bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <button onclick="saveSupabaseConfig()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 shadow-sm">
+              <i data-lucide="plug" class="w-3.5 h-3.5"></i> Save & Connect Cloud
+            </button>
+            <button onclick="syncLocalToCloud()" id="pushToCloudBtn" class="hidden px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-1.5">
+              <i data-lucide="upload-cloud" class="w-3.5 h-3.5"></i> Upload Local Data to Supabase
+            </button>
+            <button onclick="disconnectSupabase()" id="disconnectSbBtn" class="hidden px-3 py-2 rounded-xl text-xs font-semibold bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/50 dark:text-rose-400">
+              Disconnect
+            </button>
+          </div>
+
+          <!-- Email + Password Login Box inside Supabase Modal -->
+          <div id="sbAuthBox" class="hidden mt-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-800 dark:text-slate-100">Account Login (Email & Password)</span>
+              <span id="sbAuthStatusText" class="text-[11px] font-semibold text-amber-600 dark:text-amber-400">Not Logged In</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input type="email" id="sbLoginEmail" placeholder="your-email@example.com"
+                class="w-full px-3 py-2 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <input type="password" id="sbLoginPassword" placeholder="Your Password"
+                class="w-full px-3 py-2 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <button type="button" onclick="loginWithSupabase()" id="sbModalLoginBtn"
+                class="px-4 py-2 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-1.5">
+                <i data-lucide="log-in" class="w-3.5 h-3.5"></i> Login & Sync Data
+              </button>
+              <button type="button" onclick="signOutSupabase()" id="sbModalLogoutBtn"
+                class="hidden px-3 py-2 rounded-lg text-xs font-semibold bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/50 dark:text-rose-300">
+                Logout
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2: One-Click SQL Table Setup (with user_id & currency) -->
+        <div class="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Step 2: Supabase SQL Table & Login Security Setup</h4>
+            <button onclick="copySqlScript()" class="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950 dark:text-indigo-300">
+              <i data-lucide="copy" class="w-3 h-3"></i> Copy SQL Script
+            </button>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            Paste this in your <strong>Supabase Dashboard → SQL Editor → New Query</strong> and click <strong>Run</strong>:
+          </p>
+          <pre id="sqlCodeBlock" class="p-3.5 rounded-xl bg-slate-950 text-emerald-400 font-mono text-[11px] overflow-x-auto leading-relaxed border border-slate-800">CREATE TABLE IF NOT EXISTS fyntas_transactions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL DEFAULT auth.uid(),
+  customer_name TEXT NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'QR',
+  phone TEXT DEFAULT '',
+  txn_date DATE NOT NULL,
+  debit NUMERIC(14,2) DEFAULT 0,
+  credit NUMERIC(14,2) DEFAULT 0,
+  paid NUMERIC(14,2) DEFAULT 0,
+  payment_mode TEXT DEFAULT 'Cash',
+  note TEXT DEFAULT '',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE fyntas_transactions ADD COLUMN IF NOT EXISTS user_id UUID NOT NULL DEFAULT auth.uid();
+ALTER TABLE fyntas_transactions ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'QR';
+
+CREATE INDEX IF NOT EXISTS idx_fyntas_user_id ON fyntas_transactions(user_id);
+CREATE INDEX IF NOT EXISTS idx_fyntas_currency ON fyntas_transactions(currency);
+CREATE INDEX IF NOT EXISTS idx_fyntas_txn_date ON fyntas_transactions(txn_date DESC);
+
+ALTER TABLE fyntas_transactions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public Access Policy" ON fyntas_transactions;
+DROP POLICY IF EXISTS "Users Own Data Policy" ON fyntas_transactions;
+
+CREATE POLICY "Users Own Data Policy" ON fyntas_transactions
+  FOR ALL
+  TO authenticated
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);</pre>
+        </div>
+
+        <!-- Step 3: GitHub Pages Deployment & Data Tools -->
+        <div class="space-y-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Step 3: Deploy on GitHub Pages & Data Management</h4>
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            Download this complete app as <code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono">index.html</code>, upload it to your GitHub repository, and enable <strong>Settings → Pages</strong>.
+          </p>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="downloadGitHubFile()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200 text-white flex items-center gap-1.5">
+              <i data-lucide="github" class="w-3.5 h-3.5"></i> Download index.html
+            </button>
+            <button onclick="loadDemoData()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200">
+              Load QR & INR Sample Data
+            </button>
+            <button onclick="clearAllLocalData()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400">
+              Clear All Data
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4: EMAIL + PASSWORD LOGIN SCREEN (WHEN CLOUD CONFIGURED)        -->
+  <!-- ===================================================================== -->
+  <div id="loginModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-950/75 backdrop-blur-md p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+      <div class="h-1.5 w-full bg-gradient-to-r from-[#8a1538] via-indigo-600 to-emerald-500"></div>
+      <div class="p-6 sm:p-7 space-y-5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-md">
+              <i data-lucide="lock" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">Fyntas Ledger Login</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Sign in to sync Qatar (QR) & India (INR) data</p>
+            </div>
+          </div>
+          <button onclick="openModal('supabaseModal')" title="Supabase Settings" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
+            <i data-lucide="settings" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <form onsubmit="handleQuickLoginSubmit(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Email Address</label>
+            <input type="email" id="quickLoginEmail" required placeholder="name@example.com"
+              class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Password</label>
+            <input type="password" id="quickLoginPassword" required placeholder="••••••••"
+              class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white" />
+          </div>
+
+          <button type="submit" id="quickLoginBtn"
+            class="w-full py-2.5 px-4 rounded-xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2 transition-all">
+            <i data-lucide="log-in" class="w-4 h-4"></i>
+            <span>Login to Cloud Ledger</span>
+          </button>
+        </form>
+
+        <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
+          <button type="button" onclick="continueInOfflineMode()" class="text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 font-medium">
+            Use Local Mode Only
+          </button>
+          <button type="button" onclick="openModal('supabaseModal')" class="text-indigo-600 dark:text-indigo-400 font-semibold hover:underline">
+            Change Supabase URL/Key
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC (JAVASCRIPT)                                        -->
+  <!-- ===================================================================== -->
+  <script>
+    // =========================================================================
+    // 1. STATE MANAGEMENT & PERMANENT SUPABASE CREDENTIALS
+    // =========================================================================
+    const DEFAULT_SUPABASE_URL = 'https://picdwecmvydvfyruayho.supabase.co';
+    const DEFAULT_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpY2R3ZWNtdnlkdmZ5cnVheWhvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNDcyNzIsImV4cCI6MjExMTYyMzI3Mn0.2VaUFuf4WB-3hkDQabccAk-DBF6bTkH6v9RdU8hStEY';
+
+    const STORAGE_KEY = 'fyntas_ledger_dual_v2';
+    const SB_CONFIG_KEY = 'fyntas_supabase_config_v1';
+    const THEME_KEY = 'fyntas_theme_v1';
+
+    let state = {
+      transactions: [],
+      currentView: 'transactions', // 'transactions' | 'customers'
+      currencyFilter: 'ALL',       // 'ALL' | 'QR' | 'INR'
+      chartCurrency: 'QR',         // 'QR' | 'INR'
+      supabaseClient: null,
+      currentUser: null,
+      isCloudConnected: false,
+      activeStatementCustomer: null,
+      activeStatementCurrency: 'QR',
+      chartInstance: null
+    };
+
+    // =========================================================================
+    // 2. INITIALIZATION
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', async () => {
+      initTheme();
+      lucide.createIcons();
+
+      // Use saved custom config if overridden, otherwise use permanent embedded credentials
+      const savedSb = JSON.parse(localStorage.getItem(SB_CONFIG_KEY) || 'null');
+      const activeUrl = (savedSb && savedSb.url) ? savedSb.url : DEFAULT_SUPABASE_URL;
+      const activeKey = (savedSb && savedSb.key) ? savedSb.key : DEFAULT_SUPABASE_ANON_KEY;
+
+      if (activeUrl && activeKey) {
+        localStorage.setItem(SB_CONFIG_KEY, JSON.stringify({ url: activeUrl, key: activeKey }));
+        document.getElementById('sbUrlInput').value = activeUrl;
+        document.getElementById('sbKeyInput').value = activeKey;
+        await initSupabase(activeUrl, activeKey, false, true);
+      } else {
+        loadFromLocalStorage();
+        updateSyncUI(false, null);
+      }
+
+      refreshAll();
+    });
+
+    async function initSupabase(url, key, notify = true, promptLoginIfLoggedOut = false) {
+      try {
+        const client = window.supabase.createClient(url, key);
+        state.supabaseClient = client;
+
+        // Listen for auth state changes (login / logout / session restore)
+        if (!state._authListenerAttached) {
+          state._authListenerAttached = true;
+          client.auth.onAuthStateChange(async (event, session) => {
+            const user = session?.user || null;
+            state.currentUser = user;
+            if (user) {
+              closeModal('loginModal');
+              await fetchCloudTransactions(notify);
+            } else {
+              state.isCloudConnected = false;
+              state.transactions = [];
+              refreshAll();
+              updateSyncUI(false, null);
+            }
+          });
+        }
+
+        const { data: { session }, error: sessionErr } = await client.auth.getSession();
+        if (sessionErr) throw sessionErr;
+
+        if (session?.user) {
+          state.currentUser = session.user;
+          closeModal('loginModal');
+          await fetchCloudTransactions(notify);
+        } else {
+          state.currentUser = null;
+          state.isCloudConnected = false;
+          state.transactions = [];
+          refreshAll();
+          updateSyncUI(false, null);
+          if (promptLoginIfLoggedOut) {
+            openModal('loginModal');
+          } else {
+            openModal('supabaseModal');
+          }
+          if (notify) showToast('Supabase connected! Please login with your Email & Password.', 'info');
+        }
+      } catch (err) {
+        console.error('Supabase Error:', err);
+        state.isCloudConnected = false;
+        state.supabaseClient = null;
+        state.currentUser = null;
+        updateSyncUI(false, null);
+        loadFromLocalStorage();
+        refreshAll();
+        showToast(`Cloud Error: ${err.message || 'Check URL/Key & SQL Table'}`, 'error');
+      }
+    }
+
+    async function fetchCloudTransactions(notify = false) {
+      if (!state.supabaseClient || !state.currentUser) return;
+      try {
+        const { data, error } = await state.supabaseClient
+          .from('fyntas_transactions')
+          .select('*')
+          .eq('user_id', state.currentUser.id)
+          .order('txn_date', { ascending: false });
+
+        if (error) throw error;
+
+        state.isCloudConnected = true;
+        state.transactions = (data || []).map(r => ({
+          ...r,
+          currency: r.currency || 'QR'
+        }));
+        saveToLocalStorage();
+        updateSyncUI(true, state.currentUser);
+        refreshAll();
+        if (notify) showToast(`Synced as ${state.currentUser.email}`, 'success');
+      } catch (err) {
+        console.error('Fetch Cloud Error:', err);
+        state.isCloudConnected = false;
+        updateSyncUI(false, state.currentUser);
+        showToast(`Sync Error: ${err.message}`, 'error');
+      }
+    }
+
+    async function loginWithSupabase() {
+      const url = document.getElementById('sbUrlInput').value.trim();
+      const key = document.getElementById('sbKeyInput').value.trim();
+      const email = document.getElementById('sbLoginEmail').value.trim();
+      const password = document.getElementById('sbLoginPassword').value;
+
+      if (!url || !key) {
+        showToast('Please save Supabase URL & Anon Key first', 'error');
+        return;
+      }
+      if (!email || !password) {
+        showToast('Please enter Email and Password', 'error');
+        return;
+      }
+
+      localStorage.setItem(SB_CONFIG_KEY, JSON.stringify({ url, key }));
+      const client = state.supabaseClient || window.supabase.createClient(url, key);
+      state.supabaseClient = client;
+
+      try {
+        const { data, error } = await client.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        state.currentUser = data.user;
+        closeModal('loginModal');
+        await fetchCloudTransactions(true);
+      } catch (err) {
+        showToast(`Login Failed: ${err.message}`, 'error');
+      }
+    }
+
+    async function handleQuickLoginSubmit(e) {
+      e.preventDefault();
+      const email = document.getElementById('quickLoginEmail').value.trim();
+      const password = document.getElementById('quickLoginPassword').value;
+      document.getElementById('sbLoginEmail').value = email;
+      document.getElementById('sbLoginPassword').value = password;
+
+      const btn = document.getElementById('quickLoginBtn');
+      const originalHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<span>Logging in...</span>`;
+      try {
+        await loginWithSupabase();
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+        lucide.createIcons();
+      }
+    }
+
+    async function signOutSupabase() {
+      if (state.supabaseClient) {
+        try {
+          await state.supabaseClient.auth.signOut();
+        } catch (err) {
+          console.error('Sign out error:', err);
+        }
+      }
+      state.currentUser = null;
+      state.isCloudConnected = false;
+      updateSyncUI(false, null);
+      showToast('Logged out from Supabase Cloud', 'info');
+      const savedSb = JSON.parse(localStorage.getItem(SB_CONFIG_KEY) || 'null');
+      if (savedSb && savedSb.url && savedSb.key) {
+        openModal('loginModal');
+      }
+    }
+
+    function continueInOfflineMode() {
+      closeModal('loginModal');
+      showToast('Continuing in Local Browser Mode', 'info');
+    }
+
+    function updateSyncUI(connected, user = null) {
+      const btn = document.getElementById('syncStatusBtn');
+      const dot = document.getElementById('syncDot');
+      const label = document.getElementById('syncLabel');
+      const badge = document.getElementById('modalConnectionBadge');
+      const pushBtn = document.getElementById('pushToCloudBtn');
+      const discBtn = document.getElementById('disconnectSbBtn');
+      const authBox = document.getElementById('sbAuthBox');
+      const authStatusText = document.getElementById('sbAuthStatusText');
+      const modalLoginBtn = document.getElementById('sbModalLoginBtn');
+      const modalLogoutBtn = document.getElementById('sbModalLogoutBtn');
+      const sessionBar = document.getElementById('userSessionBar');
+      const emailBadge = document.getElementById('loggedInEmailBadge');
+
+      const savedSb = JSON.parse(localStorage.getItem(SB_CONFIG_KEY) || 'null');
+      if (savedSb && savedSb.url && savedSb.key) {
+        authBox.classList.remove('hidden');
+      } else {
+        authBox.classList.add('hidden');
+      }
+
+      if (connected && user) {
+        btn.className = 'flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border transition-all bg-emerald-50/90 text-emerald-700 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        label.textContent = 'Supabase Synced';
+        badge.textContent = `● Cloud Synced (${user.email})`;
+        badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300';
+        pushBtn.classList.remove('hidden');
+        discBtn.classList.remove('hidden');
+        authStatusText.textContent = `Logged in: ${user.email}`;
+        authStatusText.className = 'text-[11px] font-semibold text-emerald-600 dark:text-emerald-400';
+        modalLoginBtn.classList.add('hidden');
+        modalLogoutBtn.classList.remove('hidden');
+        sessionBar.classList.remove('hidden');
+        sessionBar.classList.add('flex');
+        emailBadge.textContent = user.email;
+      } else {
+        btn.className = 'flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border transition-all bg-amber-50/80 text-amber-700 border-amber-200 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse';
+        label.textContent = savedSb ? 'Login Required' : 'Local Mode';
+        badge.textContent = savedSb ? 'URL Saved • Login Needed' : 'Using Local Browser Storage';
+        badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300';
+        pushBtn.classList.add('hidden');
+        if (savedSb) discBtn.classList.remove('hidden');
+        else discBtn.classList.add('hidden');
+        authStatusText.textContent = 'Not Logged In';
+        authStatusText.className = 'text-[11px] font-semibold text-amber-600 dark:text-amber-400';
+        modalLoginBtn.classList.remove('hidden');
+        modalLogoutBtn.classList.add('hidden');
+        sessionBar.classList.add('hidden');
+        sessionBar.classList.remove('flex');
+      }
+      lucide.createIcons();
+    }
+
+    async function saveSupabaseConfig() {
+      const url = document.getElementById('sbUrlInput').value.trim();
+      const key = document.getElementById('sbKeyInput').value.trim();
+      if (!url || !key) {
+        showToast('Please enter both Supabase URL and Anon Key', 'error');
+        return;
+      }
+      localStorage.setItem(SB_CONFIG_KEY, JSON.stringify({ url, key }));
+      await initSupabase(url, key, true, false);
+    }
+
+    async function syncLocalToCloud() {
+      if (!state.isCloudConnected || !state.supabaseClient || !state.currentUser) {
+        showToast('Please login to Supabase first', 'error');
+        return;
+      }
+      const localRows = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      if (!localRows.length) {
+        showToast('No local records to upload', 'info');
+        return;
+      }
+      try {
+        const payload = localRows.map(r => ({
+          id: r.id,
+          user_id: state.currentUser.id,
+          customer_name: r.customer_name,
+          currency: r.currency || 'QR',
+          phone: r.phone || '',
+          txn_date: r.txn_date,
+          debit: Number(r.debit || 0),
+          credit: Number(r.credit || 0),
+          paid: Number(r.paid || 0),
+          payment_mode: r.payment_mode || 'Cash',
+          note: r.note || ''
+        }));
+        const { error } = await state.supabaseClient.from('fyntas_transactions').upsert(payload);
+        if (error) throw error;
+        await fetchCloudTransactions(false);
+        showToast(`Uploaded ${payload.length} entries to Supabase!`, 'success');
+      } catch (err) {
+        showToast(`Upload failed: ${err.message}`, 'error');
+      }
+    }
+
+    async function disconnectSupabase() {
+      if (state.supabaseClient) {
+        try { await state.supabaseClient.auth.signOut(); } catch (_) {}
+      }
+      localStorage.removeItem(SB_CONFIG_KEY);
+      state.supabaseClient = null;
+      state.currentUser = null;
+      state.isCloudConnected = false;
+      state.transactions = [];
+      refreshAll();
+      document.getElementById('sbUrlInput').value = DEFAULT_SUPABASE_URL;
+      document.getElementById('sbKeyInput').value = DEFAULT_SUPABASE_ANON_KEY;
+      updateSyncUI(false, null);
+      showToast('Signed out from Cloud.', 'info');
+    }
+
+    // =========================================================================
+    // 4. TRANSACTION CRUD & CURRENCY SELECTION LOGIC
+    // =========================================================================
+    function getSelectedModalCurrency() {
+      const checked = document.querySelector('input[name="entryCurrency"]:checked');
+      return checked ? checked.value : 'QR';
+    }
+
+    function setSelectedModalCurrency(curr) {
+      const radio = document.querySelector(`input[name="entryCurrency"][value="${curr}"]`);
+      if (radio) radio.checked = true;
+      calculateLiveRemain();
+    }
+
+    function onModalCurrencyChange(curr) {
+      calculateLiveRemain();
+    }
+
+    function handleCustomerAutoMemory(customerVal) {
+      const trimmed = customerVal.trim().toLowerCase();
+      if (!trimmed) return;
+      const match = state.transactions.find(t => t.customer_name.trim().toLowerCase() === trimmed);
+      if (match) {
+        setSelectedModalCurrency(match.currency || 'QR');
+        if (match.phone && !document.getElementById('entryPhone').value) {
+          document.getElementById('entryPhone').value = match.phone;
+        }
+      }
+    }
+
+    function openEntryModal(editId = null, prefillCustomer = '', defaultCurrency = null) {
+      const form = document.getElementById('entryForm');
+      form.reset();
+      document.getElementById('entryId').value = '';
+      document.getElementById('entryDate').value = new Date().toISOString().split('T')[0];
+
+      // Determine smart default currency
+      const fallbackCurr = defaultCurrency || (state.currencyFilter !== 'ALL' ? state.currencyFilter : 'QR');
+      setSelectedModalCurrency(fallbackCurr);
+
+      // Populate customer autocomplete list
+      const uniqueCustomers = [...new Set(state.transactions.map(t => t.customer_name))].sort();
+      const datalist = document.getElementById('customerDatalist');
+      datalist.innerHTML = uniqueCustomers.map(c => `<option value="${escapeHtml(c)}">`).join('');
+
+      document.getElementById('entryCustomer').value = prefillCustomer || '';
+      if (prefillCustomer) {
+        handleCustomerAutoMemory(prefillCustomer);
+      }
+
+      if (editId) {
+        const txn = state.transactions.find(t => t.id === editId);
+        if (txn) {
+          document.getElementById('entryModalTitle').textContent = 'Edit Ledger Entry';
+          document.getElementById('entryId').value = txn.id;
+          setSelectedModalCurrency(txn.currency || 'QR');
+          document.getElementById('entryCustomer').value = txn.customer_name || '';
+          document.getElementById('entryDate').value = txn.txn_date || '';
+          document.getElementById('entryDebit').value = txn.debit || '';
+          document.getElementById('entryCredit').value = txn.credit || '';
+          document.getElementById('entryPaid').value = txn.paid || '';
+          document.getElementById('entryPhone').value = txn.phone || '';
+          document.getElementById('entryMode').value = txn.payment_mode || 'Cash';
+          document.getElementById('entryNote').value = txn.note || '';
+        }
+      } else {
+        document.getElementById('entryModalTitle').textContent = 'New Ledger Entry';
+      }
+
+      calculateLiveRemain();
+      openModal('entryModal');
+    }
+
+    function calculateLiveRemain() {
+      const curr = getSelectedModalCurrency();
+      const debit = parseFloat(document.getElementById('entryDebit').value) || 0;
+      const credit = parseFloat(document.getElementById('entryCredit').value) || 0;
+      const paid = parseFloat(document.getElementById('entryPaid').value) || 0;
+
+      const remain = debit - (credit + paid);
+      const amtEl = document.getElementById('liveRemainAmount');
+      const badgeEl = document.getElementById('liveRemainBadge');
+
+      amtEl.textContent = formatMoney(Math.abs(remain), curr);
+      if (remain > 0.009) {
+        amtEl.className = 'text-base font-extrabold font-mono text-emerald-600 dark:text-emerald-400';
+        badgeEl.textContent = `Lena Hai (${curr} Receivable)`;
+        badgeEl.className = 'block text-[10px] font-bold uppercase text-emerald-600 dark:text-emerald-400';
+      } else if (remain < -0.009) {
+        amtEl.className = 'text-base font-extrabold font-mono text-rose-600 dark:text-rose-400';
+        badgeEl.textContent = `Dena Hai (${curr} Payable)`;
+        badgeEl.className = 'block text-[10px] font-bold uppercase text-rose-600 dark:text-rose-400';
+      } else {
+        amtEl.className = 'text-base font-extrabold font-mono text-slate-600 dark:text-slate-300';
+        badgeEl.textContent = 'Settled (Zero Balance)';
+        badgeEl.className = 'block text-[10px] font-bold uppercase text-slate-500';
+      }
+    }
+
+    async function saveTransaction(e) {
+      e.preventDefault();
+      const id = document.getElementById('entryId').value || crypto.randomUUID();
+      const currency = getSelectedModalCurrency();
+      const customer_name = document.getElementById('entryCustomer').value.trim();
+      const txn_date = document.getElementById('entryDate').value;
+      const debit = parseFloat(document.getElementById('entryDebit').value) || 0;
+      const credit = parseFloat(document.getElementById('entryCredit').value) || 0;
+      const paid = parseFloat(document.getElementById('entryPaid').value) || 0;
+      const phone = document.getElementById('entryPhone').value.trim();
+      const payment_mode = document.getElementById('entryMode').value;
+      const note = document.getElementById('entryNote').value.trim();
+
+      if (!customer_name || !txn_date) {
+        showToast('Customer Name and Date are required', 'error');
+        return;
+      }
+      if (debit === 0 && credit === 0 && paid === 0) {
+        showToast('Please enter at least one amount (Debit, Credit, or Paid)', 'error');
+        return;
+      }
+
+      const record = { id, customer_name, currency, phone, txn_date, debit, credit, paid, payment_mode, note };
+
+      if (state.isCloudConnected && state.supabaseClient && state.currentUser) {
+        try {
+          const payload = { ...record, user_id: state.currentUser.id };
+          const { error } = await state.supabaseClient.from('fyntas_transactions').upsert(payload);
+          if (error) throw error;
+          showToast(`Saved ${currency} entry to Supabase Cloud!`, 'success');
+        } catch (err) {
+          showToast(`Cloud save failed: ${err.message}`, 'error');
+          return;
+        }
+      } else {
+        showToast(`Saved ${currency} entry to Ledger!`, 'success');
+      }
+
+      const existingIdx = state.transactions.findIndex(t => t.id === id);
+      if (existingIdx > -1) {
+        state.transactions[existingIdx] = record;
+      } else {
+        state.transactions.unshift(record);
+      }
+
+      saveToLocalStorage();
+      closeModal('entryModal');
+      refreshAll();
+
+      if (state.activeStatementCustomer &&
+          state.activeStatementCustomer.toLowerCase() === customer_name.toLowerCase() &&
+          state.activeStatementCurrency === currency) {
+        openCustomerStatement(customer_name, currency);
+      }
+    }
+
+    async function deleteTransaction(id) {
+      if (state.isCloudConnected && state.supabaseClient) {
+        try {
+          const { error } = await state.supabaseClient.from('fyntas_transactions').delete().eq('id', id);
+          if (error) throw error;
+        } catch (err) {
+          showToast(`Delete failed: ${err.message}`, 'error');
+          return;
+        }
+      }
+      state.transactions = state.transactions.filter(t => t.id !== id);
+      saveToLocalStorage();
+      refreshAll();
+      showToast('Transaction deleted', 'info');
+    }
+
+    // =========================================================================
+    // 5. DUAL-CURRENCY CALCULATIONS, KPIs & RENDERING
+    // =========================================================================
+    // Group customers uniquely by (customer_name + currency) so QR and INR books remain cleanly separated
+    function getCustomerSummaries(currencyFilter = 'ALL') {
+      const map = new Map();
+      const sorted = [...state.transactions].sort((a, b) => a.txn_date.localeCompare(b.txn_date));
+
+      sorted.forEach(t => {
+        const curr = t.currency || 'QR';
+        if (currencyFilter !== 'ALL' && curr !== currencyFilter) return;
+
+        const key = `${t.customer_name.trim().toLowerCase()}__${curr}`;
+        if (!map.has(key)) {
+          map.set(key, {
+            name: t.customer_name.trim(),
+            currency: curr,
+            phone: t.phone || '',
+            lastDate: t.txn_date,
+            totalDebit: 0,
+            totalCredit: 0,
+            totalPaid: 0,
+            remainBalance: 0,
+            txnCount: 0
+          });
+        }
+        const c = map.get(key);
+        if (t.phone) c.phone = t.phone;
+        if (t.txn_date >= c.lastDate) c.lastDate = t.txn_date;
+        c.totalDebit += Number(t.debit || 0);
+        c.totalCredit += Number(t.credit || 0);
+        c.totalPaid += Number(t.paid || 0);
+        c.remainBalance = c.totalDebit - (c.totalCredit + c.totalPaid);
+        c.txnCount += 1;
+      });
+
+      return Array.from(map.values()).sort((a, b) => Math.abs(b.remainBalance) - Math.abs(a.remainBalance));
+    }
+
+    function refreshAll() {
+      updateDualKPIs();
+      renderPriorityBalances();
+      renderLedger();
+      renderChart();
+      lucide.createIcons();
+    }
+
+    function updateDualKPIs() {
+      // 1. Calculate Qatar (QR) Book
+      const qrCustomers = getCustomerSummaries('QR');
+      let qrRec = 0, qrRecCount = 0, qrPay = 0, qrPayCount = 0;
+
+      qrCustomers.forEach(c => {
+        if (c.remainBalance > 0.009) {
+          qrRec += c.remainBalance;
+          qrRecCount++;
+        } else if (c.remainBalance < -0.009) {
+          qrPay += Math.abs(c.remainBalance);
+          qrPayCount++;
+        }
+      });
+
+      const qrNet = qrRec - qrPay;
+      document.getElementById('qrPartiesSub').textContent = `${qrCustomers.length} active Qatar part${qrCustomers.length === 1 ? 'y' : 'ies'}`;
+      document.getElementById('qrReceivable').textContent = formatMoney(qrRec, 'QR');
+      document.getElementById('qrRecCount').textContent = `From ${qrRecCount} part${qrRecCount === 1 ? 'y' : 'ies'}`;
+      document.getElementById('qrPayable').textContent = formatMoney(qrPay, 'QR');
+      document.getElementById('qrPayCount').textContent = `To ${qrPayCount} part${qrPayCount === 1 ? 'y' : 'ies'}`;
+
+      const qrNetEl = document.getElementById('qrNetBalance');
+      const qrNetStatus = document.getElementById('qrNetStatus');
+      qrNetEl.textContent = `${qrNet < 0 ? '-' : ''}${formatMoney(Math.abs(qrNet), 'QR')}`;
+      if (qrNet > 0.009) {
+        qrNetEl.className = 'mt-1.5 text-lg sm:text-xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400 truncate';
+        qrNetStatus.textContent = 'Net Lena Hai (Surplus)';
+        qrNetStatus.className = 'text-[11px] font-semibold text-emerald-600';
+      } else if (qrNet < -0.009) {
+        qrNetEl.className = 'mt-1.5 text-lg sm:text-xl font-extrabold font-mono text-rose-600 dark:text-rose-400 truncate';
+        qrNetStatus.textContent = 'Net Dena Hai (Payable)';
+        qrNetStatus.className = 'text-[11px] font-semibold text-rose-600';
+      } else {
+        qrNetEl.className = 'mt-1.5 text-lg sm:text-xl font-extrabold font-mono text-slate-900 dark:text-white truncate';
+        qrNetStatus.textContent = 'Settled / Balanced';
+        qrNetStatus.className = 'text-[11px] font-semibold text-slate-500';
+      }
+
+      // 2. Calculate India (INR) Book
+      const inrCustomers = getCustomerSummaries('INR');
+      let inrRec = 0, inrRecCount = 0, inrPay = 0, inrPayCount = 0;
+
+      inrCustomers.forEach(c => {
+        if (c.remainBalance > 0.009) {
+          inrRec += c.remainBalance;
+          inrRecCount++;
+        } else if (c.remainBalance < -0.009) {
+          inrPay += Math.abs(c.remainBalance);
+          inrPayCount++;
+        }
+      });
+
+      const inrNet = inrRec - inrPay;
+      document.getElementById('inrPartiesSub').textContent = `${inrCustomers.length} active India part${inrCustomers.length === 1 ? 'y' : 'ies'}`;
+      document.getElementById('inrReceivable').textContent = formatMoney(inrRec, 'INR');
+      document.getElementById('inrRecCount').textContent = `From ${inrRecCount} part${inrRecCount === 1 ? 'y' : 'ies'}`;
+      document.getElementById('inrPayable').textContent = formatMoney(inrPay, 'INR');
+      document.getElementById('inrPayCount').textContent = `To ${inrPayCount} part${inrPayCount === 1 ? 'y' : 'ies'}`;
+
+      const inrNetEl = document.getElementById('inrNetBalance');
+      const inrNetStatus = document.getElementById('inrNetStatus');
+      inrNetEl.textContent = `${inrNet < 0 ? '-' : ''}${formatMoney(Math.abs(inrNet), 'INR')}`;
+      if (inrNet > 0.009) {
+        inrNetEl.className = 'mt-1.5 text-lg sm:text-xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400 truncate';
+        inrNetStatus.textContent = 'Net Lena Hai (Surplus)';
+        inrNetStatus.className = 'text-[11px] font-semibold text-emerald-600';
+      } else if (inrNet < -0.009) {
+        inrNetEl.className = 'mt-1.5 text-lg sm:text-xl font-extrabold font-mono text-rose-600 dark:text-rose-400 truncate';
+        inrNetStatus.textContent = 'Net Dena Hai (Payable)';
+        inrNetStatus.className = 'text-[11px] font-semibold text-rose-600';
+      } else {
+        inrNetEl.className = 'mt-1.5 text-lg sm:text-xl font-extrabold font-mono text-slate-900 dark:text-white truncate';
+        inrNetStatus.textContent = 'Settled / Balanced';
+        inrNetStatus.className = 'text-[11px] font-semibold text-slate-500';
+      }
+    }
+
+    function renderPriorityBalances() {
+      const container = document.getElementById('priorityBalancesList');
+      const badge = document.getElementById('priorityFilterBadge');
+      badge.textContent = state.currencyFilter === 'ALL' ? 'All Books (QR & INR)' : (state.currencyFilter === 'QR' ? '🇶🇦 Qatar (QR)' : '🇮🇳 India (INR)');
+
+      const activeCustomers = getCustomerSummaries(state.currencyFilter)
+        .filter(c => Math.abs(c.remainBalance) > 0.009)
+        .slice(0, 8);
+
+      if (!activeCustomers.length) {
+        container.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center text-center py-8 text-slate-400">
+            <i data-lucide="check-circle" class="w-8 h-8 text-emerald-500 mb-2"></i>
+            <p class="text-xs font-semibold text-slate-600 dark:text-slate-300">All Accounts Settled!</p>
+            <p class="text-[11px]">No pending balances in this view.</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = activeCustomers.map(c => {
+        const isReceivable = c.remainBalance > 0;
+        const flag = c.currency === 'INR' ? '🇮🇳' : '🇶🇦';
+        return `
+          <div onclick="openCustomerStatement('${escapeJs(c.name)}', '${c.currency}')"
+            class="flex items-center justify-between p-3 rounded-xl bg-slate-50/80 hover:bg-slate-100 dark:bg-slate-800/50 dark:hover:bg-slate-800 border border-slate-200/60 dark:border-slate-700/60 cursor-pointer transition-all">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm shrink-0 ${
+                c.currency === 'INR'
+                  ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300'
+                  : 'bg-[#8a1538]/15 text-[#8a1538] dark:bg-[#8a1538]/40 dark:text-rose-200'
+              }">
+                ${flag}
+              </div>
+              <div class="truncate">
+                <p class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">${escapeHtml(c.name)}</p>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">${c.currency} Book • Last: ${formatDate(c.lastDate)}</p>
+              </div>
+            </div>
+            <div class="text-right shrink-0 ml-2">
+              <p class="text-xs font-extrabold font-mono ${isReceivable ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">
+                ${formatMoney(Math.abs(c.remainBalance), c.currency)}
+              </p>
+              <span class="inline-block text-[10px] font-bold uppercase ${isReceivable ? 'text-emerald-600' : 'text-rose-600'}">
+                ${isReceivable ? 'Lena Hai' : 'Dena Hai'}
+              </span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function setGlobalCurrencyFilter(curr) {
+      state.currencyFilter = curr;
+
+      const btnAll = document.getElementById('currFilterALL');
+      const btnQR = document.getElementById('currFilterQR');
+      const btnINR = document.getElementById('currFilterINR');
+
+      const inactiveClass = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900';
+      btnAll.className = inactiveClass;
+      btnQR.className = inactiveClass;
+      btnINR.className = inactiveClass;
+
+      if (curr === 'ALL') {
+        btnAll.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm';
+      } else if (curr === 'QR') {
+        btnQR.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-[#8a1538] text-white shadow-sm';
+        switchChartCurrency('QR');
+      } else if (curr === 'INR') {
+        btnINR.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-indigo-600 text-white shadow-sm';
+        switchChartCurrency('INR');
+      }
+
+      renderPriorityBalances();
+      renderLedger();
+      lucide.createIcons();
+    }
+
+    function switchView(view) {
+      state.currentView = view;
+      const tabTxn = document.getElementById('tabTransactions');
+      const tabCust = document.getElementById('tabCustomers');
+      const viewTxn = document.getElementById('transactionsView');
+      const viewCust = document.getElementById('customersView');
+
+      if (view === 'transactions') {
+        tabTxn.className = 'flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm';
+        tabCust.className = 'flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+        viewTxn.classList.remove('hidden');
+        viewCust.classList.add('hidden');
+      } else {
+        tabCust.className = 'flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm';
+        tabTxn.className = 'flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+        viewCust.classList.remove('hidden');
+        viewTxn.classList.add('hidden');
+      }
+      renderLedger();
+    }
+
+    function resetFilters() {
+      document.getElementById('searchInput').value = '';
+      document.getElementById('statusFilter').value = 'all';
+      document.getElementById('dateFrom').value = '';
+      document.getElementById('dateTo').value = '';
+      setGlobalCurrencyFilter('ALL');
+    }
+
+    function renderLedger() {
+      const search = document.getElementById('searchInput').value.trim().toLowerCase();
+      const status = document.getElementById('statusFilter').value;
+      const dateFrom = document.getElementById('dateFrom').value;
+      const dateTo = document.getElementById('dateTo').value;
+      const currFilter = state.currencyFilter;
+
+      const emptyEl = document.getElementById('emptyState');
+
+      if (state.currentView === 'transactions') {
+        const filtered = [...state.transactions]
+          .sort((a, b) => b.txn_date.localeCompare(a.txn_date))
+          .filter(t => {
+            const curr = t.currency || 'QR';
+            const remain = Number(t.debit || 0) - (Number(t.credit || 0) + Number(t.paid || 0));
+            const matchesCurr = currFilter === 'ALL' || curr === currFilter;
+            const matchesSearch = !search ||
+              t.customer_name.toLowerCase().includes(search) ||
+              (t.note && t.note.toLowerCase().includes(search)) ||
+              (t.phone && t.phone.toLowerCase().includes(search));
+            const matchesStatus =
+              status === 'all' ||
+              (status === 'receivable' && remain > 0.009) ||
+              (status === 'payable' && remain < -0.009) ||
+              (status === 'settled' && Math.abs(remain) <= 0.009);
+            const matchesFrom = !dateFrom || t.txn_date >= dateFrom;
+            const matchesTo = !dateTo || t.txn_date <= dateTo;
+            return matchesCurr && matchesSearch && matchesStatus && matchesFrom && matchesTo;
+          });
+
+        const tbody = document.getElementById('transactionsTableBody');
+        if (!filtered.length) {
+          tbody.innerHTML = '';
+          emptyEl.classList.remove('hidden');
+          return;
+        }
+        emptyEl.classList.add('hidden');
+
+        tbody.innerHTML = filtered.map(t => {
+          const curr = t.currency || 'QR';
+          const debit = Number(t.debit || 0);
+          const credit = Number(t.credit || 0);
+          const paid = Number(t.paid || 0);
+          const remain = debit - (credit + paid);
+
+          let statusBadge = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">Settled</span>`;
+          let remainColor = 'text-slate-600 dark:text-slate-300';
+
+          if (remain > 0.009) {
+            statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/70">● Lena Hai</span>`;
+            remainColor = 'text-emerald-600 dark:text-emerald-400';
+          } else if (remain < -0.009) {
+            statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/70">● Dena Hai</span>`;
+            remainColor = 'text-rose-600 dark:text-rose-400';
+          }
+
+          return `
+            <tr class="hover:bg-slate-50/90 dark:hover:bg-slate-800/40 transition-colors group">
+              <td class="py-3.5 px-4 whitespace-nowrap font-medium text-slate-600 dark:text-slate-300">
+                ${formatDate(t.txn_date)}
+                <span class="block text-[10px] text-slate-400">${escapeHtml(t.payment_mode || 'Cash')}</span>
+              </td>
+              <td class="py-3.5 px-4">
+                <button onclick="openCustomerStatement('${escapeJs(t.customer_name)}', '${curr}')" class="font-bold text-slate-900 dark:text-white hover:text-indigo-600 dark:hover:text-indigo-400 text-left">
+                  ${escapeHtml(t.customer_name)}
+                </button>
+                ${t.note ? `<p class="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-xs">${escapeHtml(t.note)}</p>` : ''}
+              </td>
+              <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                ${getCurrencyBadgeHTML(curr)}
+              </td>
+              <td class="py-3.5 px-4 text-right font-mono font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                ${debit > 0 ? formatMoney(debit, curr) : '—'}
+              </td>
+              <td class="py-3.5 px-4 text-right font-mono font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                ${credit > 0 ? formatMoney(credit, curr) : '—'}
+              </td>
+              <td class="py-3.5 px-4 text-right font-mono font-semibold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">
+                ${paid > 0 ? formatMoney(paid, curr) : '—'}
+              </td>
+              <td class="py-3.5 px-4 text-right font-mono font-extrabold ${remainColor} whitespace-nowrap">
+                ${formatMoney(Math.abs(remain), curr)}
+              </td>
+              <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                ${statusBadge}
+              </td>
+              <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                <div class="inline-flex items-center gap-1">
+                  <button onclick="openCustomerStatement('${escapeJs(t.customer_name)}', '${curr}')" title="Customer Khata Passbook"
+                    class="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/60">
+                    <i data-lucide="book-open" class="w-4 h-4"></i>
+                  </button>
+                  <button onclick="openEntryModal('${t.id}')" title="Edit Entry"
+                    class="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/60">
+                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                  </button>
+                  <button onclick="deleteTransaction('${t.id}')" title="Delete Entry"
+                    class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+      } else {
+        // Customer Summary View
+        const customers = getCustomerSummaries(currFilter).filter(c => {
+          const matchesSearch = !search ||
+            c.name.toLowerCase().includes(search) ||
+            (c.phone && c.phone.toLowerCase().includes(search));
+          const matchesStatus =
+            status === 'all' ||
+            (status === 'receivable' && c.remainBalance > 0.009) ||
+            (status === 'payable' && c.remainBalance < -0.009) ||
+            (status === 'settled' && Math.abs(c.remainBalance) <= 0.009);
+          const matchesFrom = !dateFrom || c.lastDate >= dateFrom;
+          const matchesTo = !dateTo || c.lastDate <= dateTo;
+          return matchesSearch && matchesStatus && matchesFrom && matchesTo;
+        });
+
+        const tbody = document.getElementById('customersTableBody');
+        if (!customers.length) {
+          tbody.innerHTML = '';
+          emptyEl.classList.remove('hidden');
+          return;
+        }
+        emptyEl.classList.add('hidden');
+
+        tbody.innerHTML = customers.map(c => {
+          let badge = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">Settled</span>`;
+          let balColor = 'text-slate-600 dark:text-slate-300';
+
+          if (c.remainBalance > 0.009) {
+            badge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200/70">● Lena Hai</span>`;
+            balColor = 'text-emerald-600 dark:text-emerald-400';
+          } else if (c.remainBalance < -0.009) {
+            badge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-200/70">● Dena Hai</span>`;
+            balColor = 'text-rose-600 dark:text-rose-400';
+          }
+
+          return `
+            <tr class="hover:bg-slate-50/90 dark:hover:bg-slate-800/40 transition-colors">
+              <td class="py-3.5 px-4">
+                <button onclick="openCustomerStatement('${escapeJs(c.name)}', '${c.currency}')" class="font-bold text-slate-900 dark:text-white hover:text-indigo-600 dark:hover:text-indigo-400 text-left">
+                  ${escapeHtml(c.name)}
+                </button>
+                <span class="block text-[11px] text-slate-400">${c.txnCount} entries ${c.phone ? '• ' + escapeHtml(c.phone) : ''}</span>
+              </td>
+              <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                ${getCurrencyBadgeHTML(c.currency)}
+              </td>
+              <td class="py-3.5 px-4 whitespace-nowrap text-slate-600 dark:text-slate-300">
+                ${formatDate(c.lastDate)}
+              </td>
+              <td class="py-3.5 px-4 text-right font-mono font-semibold whitespace-nowrap">
+                ${formatMoney(c.totalDebit, c.currency)}
+              </td>
+              <td class="py-3.5 px-4 text-right font-mono font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                ${formatMoney(c.totalCredit, c.currency)}
+              </td>
+              <td class="py-3.5 px-4 text-right font-mono font-semibold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">
+                ${formatMoney(c.totalPaid, c.currency)}
+              </td>
+              <td class="py-3.5 px-4 text-right font-mono font-extrabold ${balColor} whitespace-nowrap">
+                ${formatMoney(Math.abs(c.remainBalance), c.currency)}
+              </td>
+              <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                ${badge}
+              </td>
+              <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                <div class="inline-flex items-center gap-1.5">
+                  <button onclick="openCustomerStatement('${escapeJs(c.name)}', '${c.currency}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/70 dark:text-indigo-300">
+                    Statement
+                  </button>
+                  <button onclick="openEntryModal(null, '${escapeJs(c.name)}', '${c.currency}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/70 dark:text-emerald-300">
+                    + Entry
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 6. CUSTOMER STATEMENT / PASSBOOK MODAL (CURRENCY SPECIFIC)
+    // =========================================================================
+    function openCustomerStatement(customerName, currency = 'QR') {
+      state.activeStatementCustomer = customerName;
+      state.activeStatementCurrency = currency;
+
+      const entries = state.transactions
+        .filter(t => t.customer_name.trim().toLowerCase() === customerName.trim().toLowerCase() && (t.currency || 'QR') === currency)
+        .sort((a, b) => a.txn_date.localeCompare(b.txn_date));
+
+      let runBal = 0;
+      let totDebit = 0;
+      let totCredit = 0;
+      let totPaid = 0;
+      let phone = '';
+
+      const rowsHtml = entries.map(t => {
+        if (t.phone) phone = t.phone;
+        const d = Number(t.debit || 0);
+        const c = Number(t.credit || 0);
+        const p = Number(t.paid || 0);
+        totDebit += d;
+        totCredit += c;
+        totPaid += p;
+        runBal += d - (c + p);
+
+        const balClass = runBal > 0 ? 'text-emerald-600' : (runBal < 0 ? 'text-rose-600' : 'text-slate-500');
+        return `
+          <tr>
+            <td class="py-2.5 px-2 whitespace-nowrap text-slate-600 dark:text-slate-300">${formatDate(t.txn_date)}</td>
+            <td class="py-2.5 px-2">
+              <span class="font-medium text-slate-800 dark:text-slate-200">${escapeHtml(t.note || 'Ledger Entry')}</span>
+              <span class="block text-[10px] text-slate-400">${escapeHtml(t.payment_mode || 'Cash')}</span>
+            </td>
+            <td class="py-2.5 px-2 text-right font-mono">${d > 0 ? formatMoney(d, currency) : '-'}</td>
+            <td class="py-2.5 px-2 text-right font-mono text-emerald-600">${c > 0 ? formatMoney(c, currency) : '-'}</td>
+            <td class="py-2.5 px-2 text-right font-mono text-indigo-600">${p > 0 ? formatMoney(p, currency) : '-'}</td>
+            <td class="py-2.5 px-2 text-right font-mono font-bold ${balClass}">
+              ${formatMoney(Math.abs(runBal), currency)} ${runBal > 0 ? 'Dr' : (runBal < 0 ? 'Cr' : '')}
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      const badgeEl = document.getElementById('stmtCurrencyBadge');
+      if (currency === 'INR') {
+        badgeEl.textContent = '🇮🇳 India (INR ₹) Book';
+        badgeEl.className = 'px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300';
+      } else {
+        badgeEl.textContent = '🇶🇦 Qatar (QR) Book';
+        badgeEl.className = 'px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase bg-[#8a1538]/15 text-[#8a1538] dark:bg-[#8a1538]/40 dark:text-rose-200';
+      }
+
+      document.getElementById('stmtCustomerName').textContent = customerName;
+      document.getElementById('stmtCustomerPhone').textContent = phone ? `Contact: ${phone}` : `${currency} Customer Khata Statement`;
+      document.getElementById('stmtTotalDebit').textContent = formatMoney(totDebit, currency);
+      document.getElementById('stmtTotalCredit').textContent = formatMoney(totCredit, currency);
+      document.getElementById('stmtTotalPaid').textContent = formatMoney(totPaid, currency);
+
+      const remEl = document.getElementById('stmtRemainBalance');
+      const verdictEl = document.getElementById('stmtNetVerdict');
+      remEl.textContent = formatMoney(Math.abs(runBal), currency);
+
+      if (runBal > 0.009) {
+        remEl.className = 'text-base font-extrabold font-mono text-emerald-600 mt-0.5';
+        verdictEl.textContent = `Net Status: ${formatMoney(runBal, currency)} Lena Hai (Receivable)`;
+        verdictEl.className = 'text-xs font-bold text-emerald-600';
+      } else if (runBal < -0.009) {
+        remEl.className = 'text-base font-extrabold font-mono text-rose-600 mt-0.5';
+        verdictEl.textContent = `Net Status: ${formatMoney(Math.abs(runBal), currency)} Dena Hai (Payable)`;
+        verdictEl.className = 'text-xs font-bold text-rose-600';
+      } else {
+        remEl.className = 'text-base font-extrabold font-mono text-slate-600 mt-0.5';
+        verdictEl.textContent = 'Net Status: Account Settled (Zero Balance)';
+        verdictEl.className = 'text-xs font-bold text-slate-500';
+      }
+
+      document.getElementById('stmtTableBody').innerHTML = rowsHtml;
+      document.getElementById('stmtAddEntryBtn').onclick = () => {
+        closeModal('statementModal');
+        openEntryModal(null, customerName, currency);
+      };
+
+      openModal('statementModal');
+      lucide.createIcons();
+    }
+
+    function copyWhatsAppReminder() {
+      const name = document.getElementById('stmtCustomerName').textContent;
+      const remain = document.getElementById('stmtRemainBalance').textContent;
+      const verdict = document.getElementById('stmtNetVerdict').textContent;
+      const curr = state.activeStatementCurrency;
+      const msg = `*Fyntas Ledger Statement (${curr})*\nHello ${name},\nYour current ${curr} ledger balance is *${remain}* (${verdict}).\nThank you for your business!`;
+
+      const temp = document.createElement('textarea');
+      temp.value = msg;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      showToast(`${curr} Statement reminder copied for WhatsApp!`, 'success');
+    }
+
+    // =========================================================================
+    // 7. INTERACTIVE DUAL-CURRENCY CHART (CHART.JS)
+    // =========================================================================
+    function switchChartCurrency(curr) {
+      state.chartCurrency = curr;
+      const tabQR = document.getElementById('chartTabQR');
+      const tabINR = document.getElementById('chartTabINR');
+
+      if (curr === 'QR') {
+        tabQR.className = 'px-3 py-1 rounded-lg text-xs font-bold transition-all bg-[#8a1538] text-white shadow-sm';
+        tabINR.className = 'px-3 py-1 rounded-lg text-xs font-bold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900';
+      } else {
+        tabINR.className = 'px-3 py-1 rounded-lg text-xs font-bold transition-all bg-indigo-600 text-white shadow-sm';
+        tabQR.className = 'px-3 py-1 rounded-lg text-xs font-bold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900';
+      }
+      renderChart();
+    }
+
+    function renderChart() {
+      const ctx = document.getElementById('cashflowChart');
+      if (!ctx) return;
+
+      const targetCurr = state.chartCurrency;
+      const dateMap = new Map();
+
+      [...state.transactions]
+        .filter(t => (t.currency || 'QR') === targetCurr)
+        .sort((a, b) => a.txn_date.localeCompare(b.txn_date))
+        .forEach(t => {
+          if (!dateMap.has(t.txn_date)) {
+            dateMap.set(t.txn_date, { debit: 0, settled: 0 });
+          }
+          const entry = dateMap.get(t.txn_date);
+          entry.debit += Number(t.debit || 0);
+          entry.settled += Number(t.credit || 0) + Number(t.paid || 0);
+        });
+
+      const dates = Array.from(dateMap.keys()).slice(-10);
+      const labels = dates.map(d => formatDate(d));
+      const debitData = dates.map(d => dateMap.get(d).debit);
+      const settledData = dates.map(d => dateMap.get(d).settled);
+
+      const isDark = document.documentElement.classList.contains('dark');
+      const gridColor = isDark ? 'rgba(148, 163, 184, 0.1)' : 'rgba(148, 163, 184, 0.2)';
+      const tickColor = isDark ? '#94a3b8' : '#64748b';
+      const primaryBarColor = targetCurr === 'QR' ? '#8a1538' : '#4f46e5';
+
+      if (state.chartInstance) {
+        state.chartInstance.destroy();
+      }
+
+      state.chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels.length ? labels : [`No ${targetCurr} Data`],
+          datasets: [
+            {
+              label: `Debit (${targetCurr})`,
+              data: debitData.length ? debitData : [0],
+              backgroundColor: primaryBarColor,
+              borderRadius: 6,
+              barPercentage: 0.65
+            },
+            {
+              label: `Credit & Paid (${targetCurr})`,
+              data: settledData.length ? settledData : [0],
+              backgroundColor: '#10b981',
+              borderRadius: 6,
+              barPercentage: 0.65
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: true, labels: { color: tickColor, font: { size: 11 } } },
+            tooltip: {
+              backgroundColor: isDark ? '#0f172a' : '#1e293b',
+              padding: 10,
+              cornerRadius: 8
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: tickColor, font: { size: 11 } }
+            },
+            y: {
+              grid: { color: gridColor },
+              ticks: { color: tickColor, font: { size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 8. EXPORT, GITHUB FILE GENERATOR & UTILITIES
+    // =========================================================================
+    function exportCSV() {
+      const rowsToExport = state.transactions.filter(t => state.currencyFilter === 'ALL' || (t.currency || 'QR') === state.currencyFilter);
+      if (!rowsToExport.length) {
+        showToast('No records to export', 'info');
+        return;
+      }
+      const headers = ['Date', 'Customer Name', 'Currency', 'Phone', 'Debit', 'Credit', 'Paid', 'Remain Balance', 'Status', 'Payment Mode', 'Note'];
+      const rows = rowsToExport.map(t => {
+        const curr = t.currency || 'QR';
+        const remain = Number(t.debit || 0) - (Number(t.credit || 0) + Number(t.paid || 0));
+        const status = remain > 0 ? 'Lena Hai' : (remain < 0 ? 'Dena Hai' : 'Settled');
+        return [
+          t.txn_date,
+          `"${(t.customer_name || '').replace(/"/g, '""')}"`,
+          curr,
+          `"${(t.phone || '').replace(/"/g, '""')}"`,
+          t.debit || 0,
+          t.credit || 0,
+          t.paid || 0,
+          remain.toFixed(2),
+          status,
+          `"${(t.payment_mode || '').replace(/"/g, '""')}"`,
+          `"${(t.note || '').replace(/"/g, '""')}"`
+        ].join(',');
+      });
+
+      const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
+      const link = document.createElement('a');
+      link.setAttribute('href', encodeURI(csvContent));
+      link.setAttribute('download', `Fyntas_Ledger_${state.currencyFilter}_${new Date().toISOString().split('T')[0]}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast(`Exported ${state.currencyFilter} CSV Ledger!`, 'success');
+    }
+
+    function downloadGitHubFile() {
+      const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'index.html';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Downloaded index.html! Ready to upload to GitHub Pages.', 'success');
+    }
+
+    function copySqlScript() {
+      const sql = document.getElementById('sqlCodeBlock').textContent;
+      const temp = document.createElement('textarea');
+      temp.value = sql;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      showToast('Supabase SQL Script copied to clipboard!', 'success');
+    }
+
+    function loadDemoData() {
+      state.transactions = getDefaultSampleData();
+      saveToLocalStorage();
+      refreshAll();
+      closeModal('supabaseModal');
+      showToast('Sample QR & INR Khata data loaded!', 'success');
+    }
+
+    function clearAllLocalData() {
+      state.transactions = [];
+      saveToLocalStorage();
+      refreshAll();
+      closeModal('supabaseModal');
+      showToast('All local ledger data cleared.', 'info');
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        error: 'bg-rose-600 text-white border-rose-500',
+        info: 'bg-slate-900 text-white border-slate-700 dark:bg-slate-800'
+      };
+      toast.className = `pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-xl shadow-lg border text-xs font-semibold transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function escapeJs(str) {
+      if (!str) return '';
+      return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+
+    function formatMoney(amount, currency = 'QR') {
+      const num = Number(amount || 0);
+      const formatted = num.toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+      return currency === 'INR' ? `₹${formatted}` : `QR ${formatted}`;
+    }
+
+    function formatDate(dateStr) {
+      if (!dateStr) return '—';
+      const parts = String(dateStr).split('-');
+      if (parts.length !== 3) return dateStr;
+      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      if (isNaN(d.getTime())) return dateStr;
+      return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+
+    function getCurrencyBadgeHTML(curr) {
+      if (curr === 'INR') {
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60">🇮🇳 INR</span>`;
+      }
+      return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#8a1538]/10 text-[#8a1538] dark:bg-[#8a1538]/40 dark:text-rose-200 border border-[#8a1538]/20">🇶🇦 QR</span>`;
+    }
+
+    function loadFromLocalStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw !== null) {
+          const parsed = JSON.parse(raw);
+          state.transactions = Array.isArray(parsed) ? parsed : getDefaultSampleData();
+        } else {
+          state.transactions = getDefaultSampleData();
+          saveToLocalStorage();
+        }
+      } catch (err) {
+        console.error('Local storage load error:', err);
+        state.transactions = getDefaultSampleData();
+      }
+    }
+
+    function saveToLocalStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.transactions));
+      } catch (err) {
+        console.error('Local storage save error:', err);
+      }
+    }
+
+    function getDefaultSampleData() {
+      const today = new Date().toISOString().split('T')[0];
+      return [
+        {
+          id: 'sample-qr-1',
+          customer_name: 'Al-Noor Trading Doha',
+          currency: 'QR',
+          phone: '+974 5512 3490',
+          txn_date: today,
+          debit: 4500,
+          credit: 0,
+          paid: 1500,
+          payment_mode: 'Bank Transfer',
+          note: 'Doha Industrial Area Invoice #201'
+        },
+        {
+          id: 'sample-qr-2',
+          customer_name: 'Gulf Logistics Qatar',
+          currency: 'QR',
+          phone: '+974 6621 8840',
+          txn_date: today,
+          debit: 0,
+          credit: 2200,
+          paid: 0,
+          payment_mode: 'Cash',
+          note: 'Freight & Clearance Credit'
+        },
+        {
+          id: 'sample-inr-1',
+          customer_name: 'Sharma Enterprises Mumbai',
+          currency: 'INR',
+          phone: '+91 98201 44510',
+          txn_date: today,
+          debit: 85000,
+          credit: 0,
+          paid: 25000,
+          payment_mode: 'UPI / Online',
+          note: 'Mumbai Dispatch Batch #19'
+        },
+        {
+          id: 'sample-inr-2',
+          customer_name: 'Patel Agro Suppliers',
+          currency: 'INR',
+          phone: '+91 98980 11234',
+          txn_date: today,
+          debit: 12000,
+          credit: 30000,
+          paid: 0,
+          payment_mode: 'Bank Transfer',
+          note: 'Advance & Supply Settlement'
+        }
+      ];
+    }
+
+    function initTheme() {
+      const savedTheme = localStorage.getItem(THEME_KEY);
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const shouldUseDark = savedTheme ? savedTheme === 'dark' : prefersDark;
+      applyTheme(shouldUseDark);
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.contains('dark');
+      applyTheme(!isDark);
+      localStorage.setItem(THEME_KEY, !isDark ? 'dark' : 'light');
+      renderChart();
+    }
+
+    function applyTheme(isDark) {
+      const icon = document.getElementById('themeIcon');
+      if (isDark) {
+        document.documentElement.classList.add('dark');
+        if (icon) icon.setAttribute('data-lucide', 'sun');
+      } else {
+        document.documentElement.classList.remove('dark');
+        if (icon) icon.setAttribute('data-lucide', 'moon');
+      }
+      lucide.createIcons();
+    }
+  </script>
+</body>
+</html>
