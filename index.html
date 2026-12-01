@@ -45,8 +45,11 @@
   <!-- Official Supabase JS Client -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
+  <!-- html2pdf.js for Direct Clean PDF Download (No Browser Header/Footer) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
   <style>
-    /* Custom scrollbar & print styling */
+    /* Custom scrollbar & clean PDF styling */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -62,7 +65,16 @@
       background: rgba(100, 116, 139, 0.7);
     }
 
+    @page {
+      size: A4;
+      margin: 0;
+    }
+
     @media print {
+      html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+      }
       body * {
         visibility: hidden;
       }
@@ -77,6 +89,7 @@
         background: white !important;
         color: black !important;
         box-shadow: none !important;
+        border: none !important;
       }
       .no-print {
         display: none !important;
@@ -700,21 +713,21 @@
       <div class="px-6 py-5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4 bg-slate-50/70 dark:bg-slate-800/40">
         <div>
           <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-slate-900 text-white dark:bg-white dark:text-slate-900">Fyntas Ledger</span>
+            <span class="px-2.5 py-0.5 rounded-md text-[11px] font-bold tracking-wide bg-slate-900 text-white dark:bg-white dark:text-slate-900">Md Shamim Shan</span>
             <span id="stmtCurrencyBadge" class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase">🇶🇦 QAR Book</span>
           </div>
           <h3 id="stmtCustomerName" class="text-xl font-extrabold text-slate-900 dark:text-white mt-1">Customer Name</h3>
           <p id="stmtCustomerPhone" class="text-xs text-slate-500 dark:text-slate-400"></p>
         </div>
 
-        <div class="flex items-center gap-2 no-print">
+        <div class="flex items-center gap-2 no-print" data-html2canvas-ignore="true">
           <button onclick="copyWhatsAppReminder()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
             <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
             <span>WhatsApp Reminder</span>
           </button>
-          <button onclick="window.print()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200">
-            <i data-lucide="printer" class="w-3.5 h-3.5"></i>
-            <span>Print / PDF</span>
+          <button onclick="downloadStatementPDF()" id="downloadPdfBtn" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition-all">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Download PDF</span>
           </button>
           <button onclick="closeModal('statementModal')" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
             <i data-lucide="x" class="w-5 h-5"></i>
@@ -743,7 +756,7 @@
       </div>
 
       <!-- Chronological Passbook Table -->
-      <div class="p-5 max-h-96 overflow-y-auto">
+      <div id="stmtTableContainer" class="p-5 max-h-96 overflow-y-auto">
         <table class="w-full text-left border-collapse text-xs">
           <thead>
             <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 uppercase font-bold">
@@ -762,7 +775,7 @@
       </div>
 
       <!-- Footer Quick Add -->
-      <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between no-print">
+      <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between no-print" data-html2canvas-ignore="true">
         <span id="stmtNetVerdict" class="text-xs font-bold"></span>
         <button id="stmtAddEntryBtn" class="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-1.5">
           <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Entry
@@ -2025,7 +2038,7 @@ CREATE POLICY "Users Own Data Policy" ON fyntas_transactions
       const remain = document.getElementById('stmtRemainBalance').textContent;
       const verdict = document.getElementById('stmtNetVerdict').textContent;
       const curr = state.activeStatementCurrency;
-      const msg = `*Fyntas Ledger Statement (${curr})*\nHello ${name},\nYour current ${curr} ledger balance is *${remain}* (${verdict}).\nThank you for your business!`;
+      const msg = `*Md Shamim Shan - Ledger Statement (${curr})*\nHello ${name},\nYour current ${curr} ledger balance is *${remain}* (${verdict}).\nThank you for your business!`;
 
       const temp = document.createElement('textarea');
       temp.value = msg;
@@ -2034,6 +2047,54 @@ CREATE POLICY "Users Own Data Policy" ON fyntas_transactions
       document.execCommand('copy');
       document.body.removeChild(temp);
       showToast(`${curr} Statement reminder copied for WhatsApp!`, 'success');
+    }
+
+    async function downloadStatementPDF() {
+      const element = document.getElementById('printableStatement');
+      const tableContainer = document.getElementById('stmtTableContainer');
+      const btn = document.getElementById('downloadPdfBtn');
+      const customerName = (state.activeStatementCustomer || 'Customer').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const curr = state.activeStatementCurrency || 'QR';
+      const fileName = `${customerName}_${curr}_Statement.pdf`;
+
+      if (!window.html2pdf) {
+        showToast('PDF library loading, please try again in a second.', 'info');
+        return;
+      }
+
+      const originalBtnHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<span>Downloading...</span>`;
+
+      // Temporarily expand table scroll container & force clean light theme for crisp PDF
+      const wasDark = document.documentElement.classList.contains('dark');
+      if (wasDark) document.documentElement.classList.remove('dark');
+      const prevMaxHeight = tableContainer.style.maxHeight;
+      const prevOverflow = tableContainer.style.overflowY;
+      tableContainer.style.maxHeight = 'none';
+      tableContainer.style.overflowY = 'visible';
+
+      try {
+        const opt = {
+          margin: [10, 10, 10, 10],
+          filename: fileName,
+          image: { type: 'jpeg', quality: 0.98 },
+          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        };
+        await html2pdf().set(opt).from(element).save();
+        showToast(`Downloaded ${fileName}!`, 'success');
+      } catch (err) {
+        console.error('PDF Download Error:', err);
+        showToast('Could not generate PDF. Please try again.', 'error');
+      } finally {
+        tableContainer.style.maxHeight = prevMaxHeight;
+        tableContainer.style.overflowY = prevOverflow;
+        if (wasDark) document.documentElement.classList.add('dark');
+        btn.disabled = false;
+        btn.innerHTML = originalBtnHtml;
+        lucide.createIcons();
+      }
     }
 
     // =========================================================================
